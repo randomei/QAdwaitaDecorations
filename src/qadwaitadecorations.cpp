@@ -18,6 +18,7 @@
  */
 
 #include "qadwaitadecorations.h"
+#include "gtkcolors.h"
 
 #include <QtWaylandClient/private/qwaylandshellsurface_p.h>
 #include <QtWaylandClient/private/qwaylandshmbackingstore_p.h>
@@ -112,6 +113,7 @@ QAdwaitaDecorations::QAdwaitaDecorations()
 
 void QAdwaitaDecorations::initConfiguration()
 {
+    connect(GtkColors::instance(), &GtkColors::changed, this, &QAdwaitaDecorations::updateColors);
     qRegisterMetaType<QDBusVariant>();
     qDBusRegisterMetaType<QMap<QString, QVariantMap>>();
 
@@ -133,11 +135,11 @@ void QAdwaitaDecorations::initConfiguration()
                 if (reply.isValid()) {
                     QMap<QString, QVariantMap> settings = reply.value();
                     if (!settings.isEmpty()) {
-                        const uint colorScheme =
+                        m_colorScheme =
                                 settings.value(QLatin1String("org.freedesktop.appearance"))
                                         .value(QLatin1String("color-scheme"))
                                         .toUInt();
-                        updateColors(colorScheme == 1); // 1 == Prefer Dark
+                        updateColors();
                         const QString buttonLayout =
                                 settings.value(QLatin1String("org.gnome.desktop.wm.preferences"))
                                         .value(QLatin1String("button-layout"))
@@ -174,26 +176,57 @@ void QAdwaitaDecorations::initConfiguration()
             QLatin1String("org.freedesktop.portal.Settings"), QLatin1String("SettingChanged"), this,
             SLOT(settingChanged(QString, QString, QDBusVariant)));
 
-    updateColors(false);
+    updateColors();
     updateIcons();
 }
 
-void QAdwaitaDecorations::updateColors(bool useDarkColors)
+static QColor compositeColor(const QColor &foreground, const QColor &background, qreal opacity = 1)
 {
-    qCDebug(QAdwaitaDecorationsLog)
-            << "Changing color scheme to " << (useDarkColors ? "dark" : "light");
+    const qreal alpha = foreground.alphaF() * opacity;
+    const auto channel = [alpha](int front, int back) {
+        return qRound(back + (front - back) * alpha);
+    };
+    return QColor(channel(foreground.red(), background.red()),
+                  channel(foreground.green(), background.green()),
+                  channel(foreground.blue(), background.blue()));
+}
 
-    m_colors = { { Background, useDarkColors ? QColor(0x2e2e32) : QColor(0xffffff) },
-                 { BackgroundInactive, useDarkColors ? QColor(0x222226) : QColor(0xfafafb) },
-                 { Foreground, useDarkColors ? QColor(0xffffff) : QColor(0x333338) },
-                 { ForegroundInactive, useDarkColors ? QColor(0x919193) : QColor(0x969699) },
-                 { Border, useDarkColors ? QColor(0x3d3d40) : QColor(0xc8c8c8) },
-                 { BorderInactive, useDarkColors ? QColor(0x313135) : QColor(0xe2e2e2) },
-                 { Shadow, useDarkColors ? QColor(0x2e2e32) : QColor(0x2e2e32) },
-                 { ButtonBackground, useDarkColors ? QColor(0x434347) : QColor(0xebebeb) },
-                 { ButtonBackgroundInactive, useDarkColors ? QColor(0x2d2d31) : QColor(0xf0f0f1) },
-                 { HoveredButtonBackground, useDarkColors ? QColor(0x4d4d51) : QColor(0xe0e0e1) },
-                 { PressedButtonBackground, useDarkColors ? QColor(0x6c6c6f) : QColor(0xc2c2c3) } };
+void QAdwaitaDecorations::updateColors()
+{
+    const auto *gtk = GtkColors::instance();
+    // An explicit portal preference takes precedence over the GTK settings file.
+    const bool dark = m_colorScheme == 1 || (m_colorScheme != 2 && gtk->prefersDark());
+    const auto header = gtk->headerColors(dark);
+    const QColor window =
+            compositeColor(header.windowBackground, dark ? QColor(0x222226) : QColor(0xfafafb));
+    const QColor background = compositeColor(header.background, window);
+    const QColor backdrop = header.backdrop == header.windowBackground
+            ? window
+            : compositeColor(header.backdrop, window);
+    const QColor border = header.border.isValid() ? compositeColor(header.border, background, 0.15)
+            : dark                                ? QColor(0x3d3d40)
+                                                  : QColor(0xc8c8c8);
+    const QColor borderInactive = header.border.isValid()
+            ? compositeColor(header.border, backdrop, 0.15)
+            : dark ? QColor(0x313135)
+                   : QColor(0xe2e2e2);
+    const QMap<ColorType, QColor> colors = {
+        { Background, background },
+        { BackgroundInactive, backdrop },
+        { Foreground, compositeColor(header.foreground, background) },
+        { ForegroundInactive, compositeColor(header.foreground, backdrop, 0.5) },
+        { Border, border },
+        { BorderInactive, borderInactive },
+        { Shadow, QColor(0x2e2e32) },
+        { ButtonBackground, compositeColor(header.foreground, background, 0.10) },
+        { ButtonBackgroundInactive, compositeColor(header.foreground, backdrop, 0.05) },
+        { HoveredButtonBackground, compositeColor(header.foreground, background, 0.15) },
+        { PressedButtonBackground, compositeColor(header.foreground, background, 0.30) },
+    };
+    if (m_colors == colors)
+        return;
+
+    m_colors = colors;
     forceRepaint();
 }
 
@@ -292,8 +325,8 @@ void QAdwaitaDecorations::settingChanged(const QString &group, const QString &ke
         updateTitlebarLayout(layout);
     } else if (group == QLatin1String("org.freedesktop.appearance")
                && key == QLatin1String("color-scheme")) {
-        const uint colorScheme = value.variant().toUInt();
-        updateColors(colorScheme == 1); // 1 == Prefer Dark
+        m_colorScheme = value.variant().toUInt();
+        updateColors();
     }
 }
 
@@ -782,6 +815,8 @@ void QAdwaitaDecorations::forceRepaint()
     // NOTE: not sure it's correct, but it's the only way to make it work
     if (waylandWindow()->backingStore()) {
         waylandWindow()->backingStore()->flush(window(), QRegion(), QPoint());
+    } else {
+        window()->requestUpdate();
     }
 }
 

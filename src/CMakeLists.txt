@@ -1,5 +1,6 @@
 
 set(qadwaitadecorations_SRCS
+    gtkcolors.cpp
     qadwaitadecorationsplugin.cpp
     qadwaitadecorations.cpp
 )

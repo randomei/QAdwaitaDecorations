@@ -80,7 +80,7 @@ private Q_SLOTS:
 
 private:
     void initConfiguration();
-    void updateColors(bool useDarkColors);
+    void updateColors();
     void updateIcons();
     void updateTitlebarLayout(const QString &layout);
     QRect windowContentGeometry() const;
@@ -114,6 +114,7 @@ private:
     QPointF m_lastButtonClickPosition;
 
     QMap<ColorType, QColor> m_colors;
+    uint m_colorScheme = 0;
     std::unique_ptr<QFont> m_font;
     QPixmap m_shadowPixmap;
     QMap<ButtonIcon, QString> m_icons;
