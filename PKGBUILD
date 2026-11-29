@@ -1,30 +1,48 @@
 # Maintainer: Gunnar Bretthauer <taijian@posteo.de>
 # Contributor: coolingtool <coolingtool-backup@outlook.com>
 
-pkgname=qadwaitadecorations-qt6
+pkgbase=qadwaitadecorations
+_pkgname=QAdwaitaDecorations
+pkgname=(qadwaitadecorations-qt5 qadwaitadecorations-qt6)
 pkgver=0.1.7
-pkgrel=7
-pkgdesc='Qt 6 Wayland decoration plugin with Adwaita styling and live GTK 4 colors'
-arch=('x86_64')
-url='https://github.com/FedoraQt/QAdwaitaDecorations'
-license=('LGPL-2.1-or-later')
-depends=('qt6-base' 'qt6-svg' 'qt6-wayland')
-makedepends=('cmake')
+pkgrel=6
+commit=a655c692e15ab5ed8b1303ffe69b4f23b40efcef
+pkgdesc='Qt decoration plugin implementing Adwaita-like client-side decorations'
+arch=('x86_64' 'x86_64_v3')
+url='https://github.com/randomei/QAdwaitaDecorations'
+license=(LGPL2.1-or-later)
+makedepends=(make cmake git qt5-base qt5-wayland-decorations qt6-base qt6-wayland qt5-svg qt6-svg)
+source=("git+${url}.git#commit=$commit")
+sha256sums=('3b3673bb8c4b0e9a28204d3b6aebed5b1baad0c9f2ce09f1bf75fb98fc1b88df')
 
-# Keep makepkg's scratch src/ separate from the checkout's src/ directory.
-if [[ $BUILDDIR -ef $startdir ]]; then
-  BUILDDIR="$startdir/.makepkg"
-fi
+#prepare() {
+#  cd $_pkgname-$pkgver
+#  patch -p1 -i $srcdir/qt6.10.patch
+#}
 
 build() {
-  cmake -S "$startdir" -B "$srcdir/build" \
-    -DCMAKE_BUILD_TYPE=None \
-    -DCMAKE_INSTALL_PREFIX=/usr \
-    -DQT_PLUGINS_DIR=/usr/lib/qt6/plugins \
-    -DUSE_QT6=ON
-  cmake --build "$srcdir/build"
+  cmake -B build-$pkgver-qt5 -S $_pkgname \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DHAS_QT6_SUPPORT=true \
+        -DUSE_QT6=false
+  make -C build-$pkgver-qt5
+
+  cmake -B build-$pkgver-qt6 -S $_pkgname \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DUSE_QT6=true
+  make -C build-$pkgver-qt6
 }
 
-package() {
-  DESTDIR="$pkgdir" cmake --install "$srcdir/build"
+package_qadwaitadecorations-qt5() {
+  pkgdesc='Qt5 decoration plugin implementing Adwaita-like client-side decorations'
+  depends=(qt5-base qt5-wayland-decorations qt5-svg)
+
+  DESTDIR="$pkgdir" make -C build-$pkgver-qt5 install
+}
+
+package_qadwaitadecorations-qt6() {
+  pkgdesc='Qt6 decoration plugin implementing Adwaita-like client-side decorations'
+  depends=(qt6-base qt6-wayland qt6-svg)
+
+  DESTDIR="$pkgdir" make -C build-$pkgver-qt6 install
 }
