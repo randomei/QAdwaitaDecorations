@@ -31,8 +31,10 @@ cmake --build "$qt6_build"
 ## Arch packaging
 
 `PKGBUILD` produces the Qt 5 and Qt 6 split packages from a pinned commit
-on the GitHub fork. Refresh the source checksum with `makepkg -g` when
-changing the pin.
+on the GitHub fork. `packaging/arch/qt6/PKGBUILD` builds the same Qt 6
+package independently. Keep the source pin and checksum in sync across the
+recipes. Refresh the source checksum with `makepkg -g` when changing the
+pin.
 
 Use a separate build directory because the repository already has a
 `src/` directory containing its C++ sources.
@@ -42,3 +44,6 @@ pkgwork=$(mktemp -d)
 makepkg --verifysource BUILDDIR="$pkgwork" SRCDEST="$pkgwork"
 makepkg BUILDDIR="$pkgwork" SRCDEST="$pkgwork" PKGDEST="$pkgwork"
 ```
+
+For a Qt 6-only build, use the same arguments with
+`makepkg --dir packaging/arch/qt6`.

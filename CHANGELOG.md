@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add a standalone Arch recipe for `qadwaitadecorations-qt6` with only Qt 6 dependencies.
 - Reload GTK 4 color overrides from `gtk.css` and its local imports while Qt applications are running. Missing or unsupported values use the libadwaita defaults.
 - Use `QT_WAYLAND_DECORATION=qadwaitadecorations` to select this plugin on Qt versions that ship a built-in Adwaita decoration.
 - Fix builds with Qt 6.10 and later.

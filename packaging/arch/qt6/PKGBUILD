@@ -1,0 +1,27 @@
+# Derived from the AUR recipe maintained by Gunnar Bretthauer and coolingtool.
+
+pkgname=qadwaitadecorations-qt6
+pkgver=0.1.7
+pkgrel=6
+pkgdesc='Qt 6 Wayland decoration plugin with Adwaita-style client-side decorations'
+arch=('x86_64' 'x86_64_v3')
+url='https://github.com/randomei/QAdwaitaDecorations'
+license=('LGPL-2.1-or-later')
+depends=('qt6-base' 'qt6-svg' 'qt6-wayland')
+makedepends=('cmake' 'git')
+_srcname=QAdwaitaDecorations
+_commit=a655c692e15ab5ed8b1303ffe69b4f23b40efcef
+source=("git+${url}.git#commit=${_commit}")
+sha256sums=('3b3673bb8c4b0e9a28204d3b6aebed5b1baad0c9f2ce09f1bf75fb98fc1b88df')
+
+build() {
+  cmake -S "$_srcname" -B build \
+    -DCMAKE_BUILD_TYPE=None \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DUSE_QT6=ON
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+}

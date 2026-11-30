@@ -1,7 +1,7 @@
 # QAdwaitaDecorations
 Qt Wayland plugin for Adwaita-style client-side window decorations.
 
-[Live GTK 4 colors](#live-gtk-4-colors) · [Changelog](CHANGELOG.md)
+[Arch Linux packages](#build-arch-linux-packages) · [Live GTK 4 colors](#live-gtk-4-colors) · [Changelog](CHANGELOG.md)
 
 ## How to compile
 This library uses private Qt headers and will likely not be forward nor
@@ -16,6 +16,64 @@ mkdir build
 cd build
 cmake [OPTIONS] [-DUSE_QT6=true] [-HAS_QT6_SUPPORT] ..
 make && make install
+```
+
+### Build Arch Linux packages
+
+Install the packaging tools first. Both recipes build from a pinned GitHub
+commit.
+
+```sh
+sudo pacman -S --needed base-devel git
+```
+
+#### Qt 6 only
+
+The standalone recipe uses only Qt 6 dependencies. Run this from the
+repository root. [Qt 6 PKGBUILD](packaging/arch/qt6/PKGBUILD)
+
+```sh
+qt6_pkgwork=$(mktemp -d)
+makepkg --dir packaging/arch/qt6 --syncdeps \
+  BUILDDIR="$qt6_pkgwork" SRCDEST="$qt6_pkgwork" PKGDEST="$qt6_pkgwork"
+sudo pacman -U "$qt6_pkgwork"/qadwaitadecorations-qt6-[0-9]*.pkg.tar.zst
+```
+
+#### Qt 5 and Qt 6 split packages
+
+The root recipe builds `qadwaitadecorations-qt5` and `qadwaitadecorations-qt6`
+in one run. Its Qt 5 build enables shadows and tiled-window margin support
+through the Qt 6 decoration backports. For a CMake build with stock
+`qt5-wayland`, set `-DUSE_QT6=OFF -DHAS_QT6_SUPPORT=OFF`. [Split PKGBUILD](PKGBUILD)
+
+The split recipe requires `qt5-wayland-decorations`. If it is missing, build
+and install it from the AUR. It provides `qt5-wayland`, so pacman may prompt
+you to replace the stock package. [AUR package](https://aur.archlinux.org/packages/qt5-wayland-decorations)
+
+```sh
+qt5_dependency=$(mktemp -d)
+git clone https://aur.archlinux.org/qt5-wayland-decorations.git "$qt5_dependency"
+(cd "$qt5_dependency" && makepkg -si)
+```
+
+From this repository's root, run the split build as a regular user.
+`--syncdeps` installs the remaining dependencies from your configured
+repositories. The temporary build directory keeps makepkg's files outside
+the repository's `src/` directory.
+
+```sh
+pkgwork=$(mktemp -d)
+makepkg --syncdeps BUILDDIR="$pkgwork" SRCDEST="$pkgwork" PKGDEST="$pkgwork"
+```
+
+Install either or both packages from the same shell.
+
+```sh
+# Qt 5
+sudo pacman -U "$pkgwork"/qadwaitadecorations-qt5-[0-9]*.pkg.tar.zst
+
+# Qt 6
+sudo pacman -U "$pkgwork"/qadwaitadecorations-qt6-[0-9]*.pkg.tar.zst
 ```
 
 ## Usage
